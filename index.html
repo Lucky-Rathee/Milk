@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Doodh Hisaab – Milk Ledger</title>
+<meta name="claude:search" content="A milk delivery ledger for a small dairy. Add customers with a rate per litre, tap to record each day's litres, see day-by-day amounts and the monthly total, and send the bill or today's update to a customer on WhatsApp. Similar to a dairy khata or milk diary app.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f7a4d">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf7f0;--card:#fff;--ink:#1f2a24;--mute:#6b756e;--acc:#1f7a4d;--ai:#fff;--line:#e6e0d2;--warn:#b3402a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a16;--card:#1d2620;--ink:#eef2ee;--mute:#9aa69d;--acc:#4cc38a;--ai:#0b1a12;--line:#2c382f;--warn:#ff8a70}}
+:root[data-theme="dark"]{--bg:#141a16;--card:#1d2620;--ink:#eef2ee;--mute:#9aa69d;--acc:#4cc38a;--ai:#0b1a12;--line:#2c382f;--warn:#ff8a70}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0 auto;max-width:560px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:22px;margin:4px 0 12px}
+button,input{font:inherit;color:var(--ink)}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:600}
+.tabs button.on{background:var(--acc);color:var(--ai);border-color:var(--acc)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.bar b{font-size:17px;text-align:center;flex:1}
+.sm{padding:8px 14px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.nm{flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere}
+small{display:block;color:var(--mute);font-weight:400}
+.st{display:flex;align-items:center;gap:4px}
+.st button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:700}
+.st input{width:56px;height:38px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.ic{font-size:22px;text-decoration:none;padding:4px}
+.pill{margin-top:4px;padding:4px 10px;border:1px solid var(--acc);color:var(--acc);background:transparent;border-radius:20px;font-size:13px;font-weight:600}
+.off{opacity:.25}
+.sum{display:flex;justify-content:space-between;padding:12px;border-radius:14px;background:var(--acc);color:var(--ai);font-weight:700;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.amt{font-weight:800;font-size:18px;text-align:right}
+.bad{color:var(--warn)}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}
+td,th{padding:5px 2px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left}
+.go{display:block;text-align:center;padding:12px;border-radius:12px;background:var(--acc);color:var(--ai);font-weight:700;text-decoration:none;margin-top:8px}
+.go.off{opacity:.35}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.4 system-ui,sans-serif;margin:8px 0 0}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+.f{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.two{display:flex;gap:8px}.two>div{flex:1}
+.add{width:100%;padding:12px;border-radius:12px;border:0;background:var(--acc);color:var(--ai);font-weight:700;margin-top:12px}
+.del{padding:8px 12px;border:1px solid var(--warn);color:var(--warn);background:transparent;border-radius:10px;margin-top:10px;font-weight:600}
+.mute{color:var(--mute);font-size:14px}
+#t{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:20px;font-size:14px;display:none}
+</style></head><body>
+<h1>🥛 Doodh Hisaab</h1>
+<div class="tabs" id="tabs"></div>
+<div id="v"></div><div id="t"></div>
+<script>
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let S={customers:[],entries:{},paid:{},pay:[]};
+try{const r=localStorage.getItem('milk-v1');if(r)S=JSON.parse(r)}catch(e){}
+function migrate(){S.pay=S.pay||[];for(const m in (S.paid||{}))for(const k in S.paid[m]){if(S.paid[m][k]>0)S.pay.push({id:'p'+m+k,cid:k,m:m,date:m+'-01',amt:S.paid[m][k]})}S.paid={}}
+migrate();
+const save=()=>{try{localStorage.setItem('milk-v1',JSON.stringify(S))}catch(e){}};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let tab='today',date=iso(new Date()),month=date.slice(0,7),openId=null,arm=null,bk='';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>String(Math.round(n*100)/100);
+const money=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
+const mlabel=m=>MON[+m.slice(5)-1]+' '+m.slice(0,4);
+const dlabel=d=>(+d.slice(8))+' '+MON[+d.slice(5,7)-1];
+function toast(m){const t=$('#t');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+const dim=(y,mo)=>new Date(y,mo,0).getDate();
+function endOf(c,m){const D=Math.min(c.end||31,dim(+m.slice(0,4),+m.slice(5)));return m+'-'+String(D).padStart(2,'0')}
+function range(c,m){const pm=iso(new Date(+m.slice(0,4),+m.slice(5)-2,1)).slice(0,7);const s=new Date(endOf(c,pm)+'T00:00');s.setDate(s.getDate()+1);return [iso(s),endOf(c,m)]}
+function ydate(){const d=new Date(date+'T00:00');d.setDate(d.getDate()-1);return iso(d)}
+function copyAll(){const y=S.entries[ydate()]||{};S.entries[date]=S.entries[date]||{};S.customers.forEach(c=>{if(y[c.id]&&!S.entries[date][c.id])S.entries[date][c.id]=y[c.id]});save();render()}
+function stats(c,m){const r=range(c,m);const ds=Object.keys(S.entries).filter(d=>d>=r[0]&&d<=r[1]&&S.entries[d][c.id]).sort();const L=ds.reduce((a,d)=>a+S.entries[d][c.id],0);const amt=L*c.rate;const pays=S.pay.filter(p=>p.cid==c.id&&p.m==m);const paid=pays.reduce((a,p)=>a+p.amt,0);const prev=prevBal(c,m);return{ds,L,amt,pays,paid,prev,bal:Math.round((prev+amt-paid)*100)/100}}
+function prevBal(c,m){let b=0;const r0=range(c,m)[0];for(const d in S.entries)if(d<r0)b+=(S.entries[d][c.id]||0)*c.rate;S.pay.forEach(p=>{if(p.cid==c.id&&p.m<m)b-=p.amt});return Math.round(b*100)/100}
+function wa(c,text){let p=(c.phone||'').replace(/\D/g,'');if(p.length==10)p='91'+p;return p?'https://wa.me/'+p+'?text='+encodeURIComponent(text):''}
+function billText(c,m){const s=stats(c,m);let t='Hello '+c.name+' 🙏\nMilk bill: '+dlabel(range(c,m)[0])+' to '+dlabel(range(c,m)[1])+'\n\n';
+ t+=s.ds.map(d=>{const q=S.entries[d][c.id];return dlabel(d)+': '+fmt(q)+' L = '+money(q*c.rate)}).join('\n');
+ t+='\n\nTotal milk: '+fmt(s.L)+' L\nRate: '+money(c.rate)+'/L\nMonth total: '+money(s.amt);
+ if(s.prev)t+='\nPrevious balance: '+money(s.prev);
+ if(s.paid)t+='\nPaid: '+money(s.paid);
+ t+=s.bal>0?'\n*Amount to pay: '+money(s.bal)+'*':'\nAll clear, nothing due ✅';
+ return t+'\n\nThank you!'}
+function dayText(c,d){const q=(S.entries[d]||{})[c.id]||0,s=stats(c,d.slice(0,7));
+ return 'Hello '+c.name+' 🙏\nMilk on '+dlabel(d)+': '+fmt(q)+' L = '+money(q*c.rate)+'\nThis month so far: '+fmt(s.L)+' L = '+money(s.amt)}
+function setQ(id,v){const q=Math.max(0,parseFloat(v)||0);S.entries[date]=S.entries[date]||{};if(q)S.entries[date][id]=q;else delete S.entries[date][id];save();render()}
+const bump=(id,d)=>setQ(id,((S.entries[date]||{})[id]||0)+d);
+function shiftDate(n){const d=new Date(date+'T00:00');d.setDate(d.getDate()+n);date=iso(d);render()}
+function pickDate(v){if(v){date=v;render()}}
+function shiftMonth(n){const d=new Date(+month.slice(0,4),+month.slice(5)-1+n,1);month=iso(d).slice(0,7);openId=null;render()}
+function addPay(id){const a=parseFloat($('#pa'+id).value),d=$('#pd'+id).value||iso(new Date());if(!(a>0)){toast('Enter the amount paid');return}
+ S.pay.push({id:'p'+Date.now().toString(36),cid:id,m:month,date:d,amt:a});save();toast('Payment saved');render()}
+function fullPay(id){const c=S.customers.find(x=>x.id==id),s=stats(c,month);if(s.bal<=0){toast('Nothing due');return}
+ S.pay.push({id:'p'+Date.now().toString(36),cid:id,m:month,date:iso(new Date()),amt:s.bal});save();toast('Marked fully paid');render()}
+function tog(id){openId=openId===id?null:id;render()}
+function unpaid(id){if(arm!=='u'+id){arm='u'+id;render();return}S.pay=S.pay.filter(p=>!(p.cid==id&&p.m==month));arm=null;save();toast('Marked as not paid');render()}
+function copyBill(id){const c=S.customers.find(x=>x.id==id),t=billText(c,month);
+ const fb=()=>{try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?'Copied. Now paste in WhatsApp':'Press and hold the message below to copy')}catch(e){toast('Press and hold the message below to copy')}};
+ try{navigator.clipboard.writeText(t).then(()=>toast('Copied. Now paste in WhatsApp'),fb)}catch(e){fb()}}
+function delPay(pid){if(arm!==pid){arm=pid;render();return}S.pay=S.pay.filter(p=>p.id!==pid);arm=null;save();render()}
+function addC(){const n=$('#an').value.trim(),p=$('#ap').value.trim(),r=parseFloat($('#ar').value);
+ if(!n||!(r>0)){toast('Enter a name and a rate per litre');return}
+ S.customers.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n,phone:p,rate:r,end:Math.min(31,Math.max(1,parseInt($('#ae').value)||31))});save();toast('Customer added');render()}
+function upd(id,k,v){const c=S.customers.find(x=>x.id==id);if(!c)return;c[k]=k=='rate'?(parseFloat(v)>0?parseFloat(v):c.rate):k=='end'?Math.min(31,Math.max(1,parseInt(v)||31)):v;save();render()}
+function del(id){if(arm!==id){arm=id;render();return}
+ S.customers=S.customers.filter(c=>c.id!==id);for(const d in S.entries)delete S.entries[d][id];arm=null;save();render()}
+function doBackup(){bk=JSON.stringify(S);render()}
+function doRestore(){try{const o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.customers)||!o.entries)throw 0;S={customers:o.customers,entries:o.entries,paid:o.paid||{},pay:o.pay||[]};migrate();save();bk='';toast('Restored');render()}catch(e){toast('That backup text does not look right')}}
+function go(t){tab=t;render()}
+function vToday(){
+ const e=S.entries[date]||{};let L=0,R=0;
+ const rows=S.customers.map(c=>{const q=e[c.id]||0;L+=q;R+=q*c.rate;const yq=(S.entries[ydate()]||{})[c.id]||0;
+  return '<div class="row"><div class="nm">'+esc(c.name)+'<small>'+money(c.rate)+'/L</small>'+(yq&&q!==yq?'<button class="pill" onclick="setQ(\''+c.id+'\','+yq+')">↺ '+fmt(yq)+' L</button>':'')+'</div><div class="st"><button onclick="bump(\''+c.id+'\',-0.5)">−</button><input type="number" inputmode="decimal" step="0.25" min="0" placeholder="0" value="'+(q||'')+'" onchange="setQ(\''+c.id+'\',this.value)"><button onclick="bump(\''+c.id+'\',0.5)">+</button></div>'+
+  '</div>'}).join('');
+ return '<div class="bar"><button class="sm" onclick="shiftDate(-1)">‹</button><b>'+dlabel(date)+' '+date.slice(0,4)+'</b><button class="sm" onclick="shiftDate(1)">›</button></div>'+
+ '<input class="f" type="date" value="'+date+'" onchange="pickDate(this.value)" style="margin-bottom:12px">'+
+ (S.customers.length?'<div class="sum"><span>'+fmt(L)+' L today</span><span>'+money(R)+'</span></div>'+'<button class="sm" style="width:100%;margin-bottom:10px" onclick="copyAll()">↺ Fill all same as yesterday</button>'+rows+'<p class="mute">Tap + or − for half litres, or type any amount. Bills are sent from the Bills tab at the end of the month.</p>':'<div class="card">No customers yet. Add your first one in the Customers tab.</div>')}
+function vBills(){
+ let tl=0,ta=0,tb=0;
+ const cards=S.customers.map(c=>{const s=stats(c,month),r=range(c,month),ready=iso(new Date())>r[1];tl+=s.L;ta+=s.amt;tb+=s.bal;const o=openId===c.id;let x='';
+  if(o){const l=wa(c,billText(c,month));
+   x='<table><tr><th>Day</th><th>Litres</th><th>Amount</th></tr>'+(s.ds.map(d=>{const q=S.entries[d][c.id];return '<tr><td>'+dlabel(d)+'</td><td>'+fmt(q)+'</td><td>'+money(q*c.rate)+'</td></tr>'}).join('')||'<tr><td colspan="3" class="mute">No milk recorded this month</td></tr>')+
+   '<tr><td><b>Total</b></td><td><b>'+fmt(s.L)+'</b></td><td><b>'+money(s.amt)+'</b></td></tr></table>'+
+   (s.prev?'<div class="mute">Previous balance carried over: <b>'+money(s.prev)+'</b></div>':'')+
+   s.pays.map(p=>'<div class="top mute" style="margin-top:6px"><span>✅ '+money(p.amt)+' on '+dlabel(p.date)+'</span><button class="sm" onclick="delPay(\''+p.id+'\')">'+(arm===p.id?'Sure?':'✕')+'</button></div>').join('')+
+   '<label>Record a payment</label><div class="two"><div><input class="f" id="pa'+c.id+'" type="number" inputmode="decimal" placeholder="Amount ₹"></div><div><input class="f" id="pd'+c.id+'" type="date" value="'+iso(new Date())+'"></div></div><div class="two" style="margin-top:8px"><button class="sm" style="flex:1" onclick="addPay(\''+c.id+'\')">Save payment</button><button class="sm" style="flex:1" onclick="fullPay(\''+c.id+'\')">Mark fully paid</button></div>'+(s.pays.length?'<button class="del" style="width:100%" onclick="unpaid(\''+c.id+'\')">'+(arm==='u'+c.id?'Tap again to confirm':'Undo: mark as NOT paid')+'</button>':'')+
+   (l?'<a class="go" target="_blank" rel="noopener" href="'+l+'">Send monthly bill on WhatsApp</a>':'<span class="go off">Add the phone number in Customers tab to send</span>')+'<button class="sm" style="width:100%;margin-top:8px" onclick="copyBill(\''+c.id+'\')">Copy message (then paste in WhatsApp)</button>'+
+   '<pre>'+esc(billText(c,month))+'</pre>'}
+  return '<div class="card"><div class="top" onclick="tog(\''+c.id+'\')"><div class="nm">'+esc(c.name)+'<small>'+dlabel(r[0])+' – '+dlabel(r[1])+(ready?' · 📤 ready to send':' · running')+'</small><small>'+fmt(s.L)+' L at '+money(c.rate)+'/L</small></div><div class="amt">'+money(s.bal)+'<small>'+(s.bal<=0&&(s.L||s.paid)?'✅ paid':(s.paid?'⏳ part paid, left':'⏳ not paid yet'))+'</small></div></div>'+x+'</div>'}).join('');
+ return '<div class="bar"><button class="sm" onclick="shiftMonth(-1)">‹</button><b>Cycles ending '+mlabel(month)+'</b><button class="sm" onclick="shiftMonth(1)">›</button></div>'+
+ (S.customers.length?'<div class="sum"><span>'+fmt(tl)+' L</span><span>Due '+money(tb)+'</span></div>'+cards+'<p class="mute">Tap a customer to see every day and send the bill.</p>':'<div class="card">No customers yet.</div>')}
+function vCust(){
+ const list=S.customers.map(c=>'<div class="card"><label>Name</label><input class="f" value="'+esc(c.name)+'" onchange="upd(\''+c.id+'\',\'name\',this.value)"><div class="two"><div><label>WhatsApp number</label><input class="f" type="tel" value="'+esc(c.phone||'')+'" onchange="upd(\''+c.id+'\',\'phone\',this.value)"></div><div><label>Rate ₹/L</label><input class="f" type="number" inputmode="decimal" value="'+c.rate+'" onchange="upd(\''+c.id+'\',\'rate\',this.value)"></div></div><label>Bill cycle ends on day (31 = month end)</label><input class="f" type="number" inputmode="numeric" value="'+(c.end||31)+'" onchange="upd(\''+c.id+'\',\'end\',this.value)"><button class="del" onclick="del(\''+c.id+'\')">'+(arm===c.id?'Tap again to delete':'Delete')+'</button></div>').join('');
+ return '<div class="card"><b>Add customer</b><label>Name</label><input class="f" id="an"><div class="two"><div><label>WhatsApp number</label><input class="f" id="ap" type="tel" inputmode="tel" placeholder="10 digits"></div><div><label>Rate ₹/L</label><input class="f" id="ar" type="number" inputmode="decimal" placeholder="60"></div></div><label>Bill cycle ends on day (31 = month end)</label><input class="f" id="ae" type="number" inputmode="numeric" placeholder="31"><button class="add" onclick="addC()">Add</button></div>'+list+
+ '<div class="card"><b>Backup</b><p class="mute">Your data lives on this phone’s browser. Make a backup and paste it into a note or WhatsApp to yourself.</p><button class="sm" onclick="doBackup()">Show backup</button>'+(bk?'<pre>'+esc(bk)+'</pre>':'')+'<label>Restore from backup</label><input class="f" id="bk" placeholder="Paste backup text here"><button class="sm" style="margin-top:8px" onclick="doRestore()">Restore</button></div>'}
+function render(){
+ const T=[['today','Today'],['bills','Bills'],['cust','Customers']];
+ $('#tabs').innerHTML=T.map(t=>'<button class="'+(tab==t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>').join('');
+ if(tab!=='cust'&&tab!=='bills')arm=null;
+ $('#v').innerHTML=tab=='today'?vToday():tab=='bills'?vBills():vCust()}
+render();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}
+</script></body></html>
